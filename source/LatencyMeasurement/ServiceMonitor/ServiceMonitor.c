@@ -617,17 +617,26 @@ void Get_IPv4_addr( )
         unsigned int prefix_len=0;
         bool host_bits_seen=false;
         int bit;
+        int written;
 
         IPv4_addr[0]='\0';
-        syscfg_get(NULL, "lan_ipaddr", lan_ipaddr, sizeof(lan_ipaddr));
-        syscfg_get(NULL, "lan_netmask", lan_netmask, sizeof(lan_netmask));
-        CcspTraceInfo(("%s: lan_ipaddr:%s lan_netmask:%s\n", __func__, lan_ipaddr, lan_netmask));
+        if (syscfg_get(NULL, "lan_ipaddr", lan_ipaddr, sizeof(lan_ipaddr)) != 0)
+        {
+                CcspTraceError(("%s: syscfg_get failed for lan_ipaddr\n", __FUNCTION__));
+                return;
+        }
+        if (syscfg_get(NULL, "lan_netmask", lan_netmask, sizeof(lan_netmask)) != 0)
+        {
+                CcspTraceError(("%s: syscfg_get failed for lan_netmask\n", __FUNCTION__));
+                return;
+        }
+        CcspTraceInfo(("%s: lan_ipaddr:%s lan_netmask:%s\n", __FUNCTION__, lan_ipaddr, lan_netmask));
 
         if (lan_ipaddr[0] == '\0' || lan_netmask[0] == '\0' ||
                         inet_pton(AF_INET, lan_ipaddr, &ip_addr) != 1 ||
                         inet_pton(AF_INET, lan_netmask, &netmask) != 1)
         {
-                CcspTraceInfo(("%s: invalid LAN IPv4 address or netmask\n", __func__));
+                CcspTraceError(("%s: invalid LAN IPv4 address or netmask\n", __FUNCTION__));
                 return;
         }
 
@@ -639,7 +648,7 @@ void Get_IPv4_addr( )
                 {
                         if (host_bits_seen)
                         {
-                                CcspTraceInfo(("%s: non-contiguous LAN IPv4 netmask:%s\n", __func__, lan_netmask));
+                                CcspTraceError(("%s: non-contiguous LAN IPv4 netmask:%s\n", __FUNCTION__, lan_netmask));
                                 return;
                         }
                         prefix_len++;
@@ -652,19 +661,26 @@ void Get_IPv4_addr( )
 
         if (prefix_len == 0)
         {
-                CcspTraceInfo(("%s: LAN IPv4 netmask is too broad:%s\n", __func__, lan_netmask));
+                CcspTraceError(("%s: LAN IPv4 netmask is too broad:%s\n", __FUNCTION__, lan_netmask));
                 return;
         }
 
         network_addr.s_addr = htonl(ip_value & mask_value);
         if (inet_ntop(AF_INET, &network_addr, network_text, sizeof(network_text)) == NULL)
         {
-                CcspTraceInfo(("%s: failed to format LAN IPv4 network\n", __func__));
+                CcspTraceError(("%s: failed to format LAN IPv4 network\n", __FUNCTION__));
                 return;
         }
 
-        snprintf(IPv4_addr, sizeof(IPv4_addr), "%s/%u", network_text, prefix_len);
-        CcspTraceInfo(("%s: LAN IPv4 network:%s\n", __func__, IPv4_addr));
+        written = snprintf(IPv4_addr, sizeof(IPv4_addr), "%s/%u",
+                           network_text, prefix_len);
+        if (written < 0 || (size_t)written >= sizeof(IPv4_addr))
+        {
+                CcspTraceError(("%s: failed to format LAN IPv4 network\n", __FUNCTION__));
+                IPv4_addr[0] = '\0';
+                return;
+        }
+        CcspTraceInfo(("%s: LAN IPv4 network:%s\n", __FUNCTION__, IPv4_addr));
 }
 /*****************************************************************************
 	SendConditional_pthread_cond_signal(): using this function sent signal to
