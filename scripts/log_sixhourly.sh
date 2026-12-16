@@ -22,6 +22,14 @@ source /etc/utopia/service.d/log_capture_path.sh
 source /etc/device.properties
 
 MAPT_CONFIG=`sysevent get mapt_config_flag`
+# DOCSIS sets current_wan_ifname (erouter0); bridge-mode boxes may not, so fall back to wan_ifname
+WAN_INTERFACE=`sysevent get current_wan_ifname`
+if [ -z "$WAN_INTERFACE" ]; then
+    WAN_INTERFACE=`sysevent get wan_ifname`
+fi
+if [ -z "$WAN_INTERFACE" ]; then
+    WAN_INTERFACE="erouter0"
+fi
 dt=`date "+%m-%d-%y-%I-%M%p"`
 ps -l | grep '^Z' > /tmp/zombies.txt
 count=`wc -l < /tmp/zombies.txt`
@@ -37,7 +45,7 @@ rm /tmp/zombies.txt
 
 if [ "xstarted" == "x`sysevent get wan-status`" ];then
     if [ "$MAPT_CONFIG" != "set" ]; then
-        if [  "x`ip -4 route show table main | grep "default via" | grep erouter0 | cut -f3 -d' ' `" == "x" ]; then
+        if [  "x`ip -4 route show table main | grep "default via" | grep $WAN_INTERFACE | cut -f3 -d' ' `" == "x" ]; then
             echo "ipv4 default gateway is missing" >> /rdklogs/logs/Consolelog.txt.0
         fi
     elif [  "x`ip -4 route show table main | grep "default via" | grep map0 | cut -f3 -d' ' `" == "x" ]; then
@@ -45,9 +53,9 @@ if [ "xstarted" == "x`sysevent get wan-status`" ];then
     fi
 
 
-    if [ "x`ip -6 route show | grep "default via" | grep erouter0 | grep -i "dead:beef"`"  != "x" ];then
+    if [ "x`ip -6 route show | grep "default via" | grep $WAN_INTERFACE | grep -i "dead:beef"`"  != "x" ];then
         echo "Device is connected to virtual cmts, default ipv6 erouter entry not needed in erouter table"  >> /rdklogs/logs/Consolelog.txt.0
-    elif [  "x`ip -6 route show table main | grep "default via" | grep erouter0 | cut -f3 -d' ' `" == "x" ]; then
+    elif [  "x`ip -6 route show table main | grep "default via" | grep $WAN_INTERFACE | cut -f3 -d' ' `" == "x" ]; then
         echo "ipv6 default gateway is missing" >> /rdklogs/logs/Consolelog.txt.0
     fi
 fi
