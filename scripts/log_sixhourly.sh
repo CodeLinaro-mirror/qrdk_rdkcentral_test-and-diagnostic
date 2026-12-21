@@ -20,16 +20,10 @@
 
 source /etc/utopia/service.d/log_capture_path.sh
 source /etc/device.properties
+source /etc/waninfo.sh
 
 MAPT_CONFIG=`sysevent get mapt_config_flag`
-# DOCSIS sets current_wan_ifname (erouter0); bridge-mode boxes may not, so fall back to wan_ifname
-WAN_INTERFACE=`sysevent get current_wan_ifname`
-if [ -z "$WAN_INTERFACE" ]; then
-    WAN_INTERFACE=`sysevent get wan_ifname`
-fi
-if [ -z "$WAN_INTERFACE" ]; then
-    WAN_INTERFACE="erouter0"
-fi
+WAN_INTERFACE=$(getWanInterfaceName)
 dt=`date "+%m-%d-%y-%I-%M%p"`
 ps -l | grep '^Z' > /tmp/zombies.txt
 count=`wc -l < /tmp/zombies.txt`
